@@ -1,4 +1,4 @@
-# Marhaba Lounge Portal
+# LoungeV7 Portal
 
 Responsive web portal for lounge discovery and guest operations at Dubai International Airport.
 
