@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  mobile       String?
+  passwordHash String
+  role         String
+  loungeId     String?
+  verifiedAt   DateTime?
+  createdAt    DateTime @default(now())
+  lounge       Lounge?  @relation(fields: [loungeId], references: [id])
+  reservations Reservation[]
+}
+
+model Terminal {
+  id      String   @id @default(cuid())
+  name    String   @unique
+  code    String   @unique
+  lounges Lounge[]
+}
+
+model Lounge {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String
+  capacity    Int
+  status      String   @default("open")
+  openAt      String   @default("00:00")
+  closeAt     String   @default("23:59")
+  terminalId  String
+  terminal    Terminal @relation(fields: [terminalId], references: [id])
+  amenities   Amenity[]
+  tables      LoungeTable[]
+  packages    AccessPackage[]
+  users       User[]
+  reservations Reservation[]
+}
+
+model Amenity {
+  id       String @id @default(cuid())
+  name     String
+  loungeId String
+  lounge   Lounge @relation(fields: [loungeId], references: [id], onDelete: Cascade)
+  @@unique([name, loungeId])
+}
+
+model AccessPackage {
+  id               String   @id @default(cuid())
+  name             String
+  durationMinutes  Int      @default(240)
+  priceMinor       Int      @default(20000)
+  currency         String   @default("AED")
+  loungeId         String
+  lounge           Lounge   @relation(fields: [loungeId], references: [id], onDelete: Cascade)
+}
+
+model LoungeTable {
+  id          String   @id @default(cuid())
+  label       String
+  seats       Int
+  zone        String   @default("Main")
+  accessible  Boolean  @default(false)
+  status      String   @default("available")
+  loungeId    String
+  lounge      Lounge   @relation(fields: [loungeId], references: [id], onDelete: Cascade)
+  assignments TableAssignment[]
+  history     TableStatusHistory[]
+  @@unique([label, loungeId])
+}
+
+model Reservation {
+  id          String   @id @default(cuid())
+  reference   String   @unique
+  guestName   String
+  email       String
+  guests      Int
+  startAt     DateTime
+  endAt       DateTime
+  status      String   @default("pending_verification")
+  payment     String   @default("unpaid")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  loungeId    String
+  lounge      Lounge   @relation(fields: [loungeId], references: [id])
+  assignments TableAssignment[]
+  payments    Payment[]
+  checkIn     CheckIn?
+}
+
+model TableAssignment {
+  id            String   @id @default(cuid())
+  reservationId String
+  tableId       String
+  startAt       DateTime
+  endAt         DateTime
+  active        Boolean  @default(true)
+  assignedAt    DateTime @default(now())
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  table         LoungeTable @relation(fields: [tableId], references: [id])
+}
+
+model TableStatusHistory {
+  id        String   @id @default(cuid())
+  tableId   String
+  status    String
+  actorId   String?
+  createdAt DateTime @default(now())
+  table     LoungeTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  reservationId String
+  amountMinor   Int
+  currency      String   @default("AED")
+  method        String   @default("manual")
+  providerRef   String?
+  status        String   @default("pending")
+  createdAt     DateTime @default(now())
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+}
+
+model CheckIn {
+  id            String   @id @default(cuid())
+  reservationId String   @unique
+  checkedInAt   DateTime @default(now())
+  checkedOutAt  DateTime?
+  actorId       String?
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+}
+
+model ServiceRequest {
+  id        String   @id @default(cuid())
+  tableLabel String
+  title     String
+  status    String   @default("received")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  loungeId  String
+}
+
+model ContactVerification {
+  id        String   @id @default(cuid())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  details   String?
+  createdAt DateTime @default(now())
+}
